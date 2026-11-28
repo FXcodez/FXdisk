@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FXdisk V1.1.0 — User Guide &amp; Help</title>
+  <link rel="icon" type="image/png" href="assets/FXdisk_icon.png" />
+  <style>
+    :root {
+      --crimson: #AA182C;
+      --crimson-hover: #851221;
+      --crimson-border: #C72036;
+      --ready: #2ECC71;
+      --bg: #141414;
+      --card: #1E1E1E;
+      --surface: #262626;
+      --border: #333333;
+      --text: #F5F5F5;
+      --muted: #9E9E9E;
+    }
+    [data-theme="light"] {
+      --bg: #F0F2F5;
+      --card: #FFFFFF;
+      --surface: #E8EAED;
+      --border: #D1D5DB;
+      --text: #1A1A1A;
+      --muted: #5F6368;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { height: 28px; }
+    .ver {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+    .theme-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .theme-btn:hover { border-color: var(--crimson-border); }
+    main {
+      max-width: 1100px;
+      margin: 28px auto;
+      padding: 0 24px 48px;
+      display: grid;
+      gap: 22px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 22px 26px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    h2 {
+      font-size: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .accent-bar {
+      display: inline-block;
+      width: 4px;
+      height: 18px;
+      background: var(--crimson);
+      border-radius: 2px;
+    }
+    .shot {
+      width: 100%;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    code {
+      font-family: Consolas, 'Roboto Mono', monospace;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 12.5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--surface);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      padding: 24px;
+      border-top: 1px solid var(--border);
+    }
+    a { color: var(--crimson-border); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img id="logo" src="assets/FXdisk_rev.png" alt="FXdisk" />
+      <span class="ver">USER GUIDE • V1.1.0</span>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">Toggle Light / Dark</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2><span class="accent-bar"></span>Overview</h2>
+      <p>
+        <strong>FXdisk</strong> is a native Rust Windows 11 disk space analyzer powered by direct
+        NTFS <code>$MFT</code> volume parsing, a virtualized folder tree table, and a GPU-blitted
+        3D parabolic pillow cushion treemap.
+      </p>
+      <img class="shot" src="assets/fxdisk_main.png" alt="FXdisk Main Workspace" />
+    </section>
+
+    <section class="card">
+      <h2><span class="accent-bar"></span>1. Getting Started &amp; Scanning</h2>
+      <div class="grid-2">
+        <div>
+          <h3>Left Drive Rail</h3>
+          <p>
+            On launch, no drive is pre-selected. Click any detected volume card in the left rail
+            (<code>C: Windows</code>, <code>D: Projects</code>, etc.) to start an immediate background scan.
+          </p>
+          <ul>
+            <li><strong>NTFS Volumes:</strong> Scanned via direct <code>$MFT</code> reading (requires Administrator elevation).</li>
+            <li><strong>Subfolders / ReFS / exFAT / FAT32:</strong> Scanned via multi-threaded <code>NtQueryDirectoryFile</code>.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Action Bar Controls</h3>
+          <ul>
+            <li><strong>Path Input &amp; Browse...:</strong> Enter any drive or folder path and press <code>Enter</code> or click <strong>RESCAN</strong>.</li>
+            <li><strong>Wildcard Filter:</strong> Filter both the Tree Table and Treemap (e.g. <code>*.rs, *.exe</code>).</li>
+            <li><strong>Free Space:</strong> Toggle the proportional right-hand Free Space slice on volume root scans.</li>
+            <li><strong>Export CSV:</strong> Export visible tree rows with sizes, counts, timestamps, and attributes.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="accent-bar"></span>2. 3D Cushion Treemap &amp; Navigation</h2>
+      <p>
+        Every pixel of the used-space region is tiled using an integer-snapped squarified layout with
+        3D parabolic pillow shading. Files smaller than the <strong>Min Treemap File Size</strong>
+        threshold (default <code>1 MB</code>) are consolidated into a single <code>[X files &lt; 1 MB]</code> block per folder.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Control / Action</th><th>Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Click Tile</strong></td><td>Selects the file/folder and reveals it in the Tree Table with a border-only highlight.</td></tr>
+          <tr><td><strong>Double-Click Tile</strong></td><td>Zooms the Treemap into that folder (or parent folder if a file is clicked).</td></tr>
+          <tr><td><strong>Header Icon Buttons</strong></td><td><code>Zoom In</code> (selected folder), <code>Up</code> (parent folder), <code>Home</code> (drive root), and <code>Min:</code> size threshold.</td></tr>
+          <tr><td><strong>Right-Click</strong></td><td>Opens the native context menu (Explorer, Launch, Copy Path, Zoom, Windows Properties).</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2><span class="accent-bar"></span>3. FILE TYPES Shade Key</h2>
+      <p>
+        The right-hand <strong>FILE TYPES</strong> sidebar syncs its color swatches with the Treemap.
+        Click any extension row to highlight all matching files in the Treemap, or click
+        <code>Shade: File Type</code> / <code>Shade: File Size</code> to switch coloring modes.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Category</th><th>Extensions</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="swatch" style="background:#AA182C"></span>Models &amp; Archives</td><td><code>.safetensors</code> <code>.gguf</code> <code>.bin</code> <code>.zip</code> <code>.7z</code> <code>.iso</code></td></tr>
+          <tr><td><span class="swatch" style="background:#2563EB"></span>Executables &amp; Libraries</td><td><code>.exe</code> <code>.dll</code> <code>.sys</code> <code>.msi</code> <code>.lib</code> <code>.rlib</code></td></tr>
+          <tr><td><span class="swatch" style="background:#0D9488"></span>Video, Audio &amp; Media</td><td><code>.mp4</code> <code>.mov</code> <code>.mkv</code> <code>.wav</code> <code>.flac</code></td></tr>
+          <tr><td><span class="swatch" style="background:#D97706"></span>Images &amp; Design Assets</td><td><code>.png</code> <code>.jpg</code> <code>.psd</code> <code>.webp</code> <code>.exr</code></td></tr>
+          <tr><td><span class="swatch" style="background:#6D28D9"></span>Code, Scripts &amp; Databases</td><td><code>.rs</code> <code>.py</code> <code>.js</code> <code>.db</code> <code>.json</code> <code>.pak</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2><span class="accent-bar"></span>4. Settings &amp; Configuration</h2>
+      <p>
+        Click the bottom-left gear icon (<code>⚙</code>) to adjust <strong>Theme Mode</strong> (Dark / Light),
+        <strong>Interface &amp; Table Font Scale</strong> (<code>85%–140%</code>), <strong>Treemap Cushion Depth</strong>,
+        and <strong>Min Treemap File Size</strong>. Settings and splitter positions are automatically saved to:
+        <code>%APPDATA%\FXdesignz\FXdisk\config.toml</code>.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    FXdesignz FZC • <a href="https://fxcodez.com">fxcodez.com</a> • <a href="https://github.com/FXcodez/FXdisk">GitHub</a>
+  </footer>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('logo').src = next === 'dark' ? 'assets/FXdisk_rev.png' : 'assets/FXdisk.png';
+    }
+  </script>
+</body>
+</html>

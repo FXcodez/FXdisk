@@ -1,0 +1,22 @@
+[package]
+name = "fxdisk"
+version = "1.1.0"
+edition = "2021"
+description = "FXdisk — Ultra-fast native Windows 11 NTFS disk space analyzer"
+build = "build.rs"
+
+[dependencies]
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts"] }
+egui_extras = { version = "0.29", default-features = false }
+crossbeam-channel = "0.5"
+rayon = "1.10"
+image = { version = "0.25", default-features = false, features = ["png"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rfd = "0.15"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
