@@ -113,8 +113,13 @@ if ($Publish) {
     if (-not (Test-Path $PortableZip)) { throw "Portable ZIP not found at $PortableZip" }
     if (-not (Test-Path $NotesFile)) { throw "Release notes not found at $NotesFile" }
 
+    $prevErrPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $null = & $GhCmd release view $Tag --repo $RepoSlug 2>&1
-    if ($LASTEXITCODE -eq 0) {
+    $releaseExists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevErrPref
+
+    if ($releaseExists) {
         & $GhCmd release edit $Tag --repo $RepoSlug --title "FXdisk $Tag" --notes-file $NotesFile
         if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
         & $GhCmd release upload $Tag $SetupExe $PortableZip --repo $RepoSlug --clobber
