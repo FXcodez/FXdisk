@@ -1,7 +1,10 @@
 # Target & build artifacts
 app/target/
+target/
 **/target/
 dist/
+*.exe
+*.zip
 *.pdb
 *.res
 *.rc.tmp

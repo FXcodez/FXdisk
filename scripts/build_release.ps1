@@ -1,5 +1,10 @@
 # FXdisk Release Packaging Script
-# Builds release binary, packages Portable ZIP, and compiles Inno Setup installer.
+# Builds release binary, packages Portable ZIP, compiles Inno Setup installer,
+# and optionally publishes the release to GitHub Releases (-Publish).
+
+param(
+    [switch]$Publish
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -81,4 +86,42 @@ if ($Iscc) {
     Write-Host "Created: $(Join-Path $DistDir "FXdisk_Setup_${Version}_x64.exe")" -ForegroundColor Green
 } else {
     Write-Warning "Inno Setup 6 (ISCC.exe) not found in PATH or C:\Program Files (x86)\Inno Setup 6\. Install Inno Setup 6 and re-run to compile FXdisk_Setup_${Version}_x64.exe."
+}
+
+if ($Publish) {
+    Write-Host "=== 4. Publishing v$Version to GitHub Releases ===" -ForegroundColor Cyan
+    $GhCmd = Get-Command "gh" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
+    if (-not $GhCmd) {
+        $GhCandidates = @(
+            "C:\Program Files\GitHub CLI\gh.exe",
+            (Join-Path $env:LOCALAPPDATA "Programs\gh\bin\gh.exe")
+        )
+        foreach ($Candidate in $GhCandidates) {
+            if (Test-Path $Candidate) { $GhCmd = $Candidate; break }
+        }
+    }
+    if (-not $GhCmd) {
+        throw "GitHub CLI (gh) not found. Install GitHub CLI (winget install GitHub.cli) and authenticate with 'gh auth login'."
+    }
+
+    $SetupExe = Join-Path $DistDir "FXdisk_Setup_${Version}_x64.exe"
+    $NotesFile = Join-Path $RepoRoot "RELEASE_NOTES.md"
+    $RepoSlug = "FXcodez/FXdisk"
+    $Tag = "v$Version"
+
+    if (-not (Test-Path $SetupExe)) { throw "Installer not found at $SetupExe" }
+    if (-not (Test-Path $PortableZip)) { throw "Portable ZIP not found at $PortableZip" }
+    if (-not (Test-Path $NotesFile)) { throw "Release notes not found at $NotesFile" }
+
+    $null = & $GhCmd release view $Tag --repo $RepoSlug 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        & $GhCmd release edit $Tag --repo $RepoSlug --title "FXdisk $Tag" --notes-file $NotesFile
+        if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
+        & $GhCmd release upload $Tag $SetupExe $PortableZip --repo $RepoSlug --clobber
+        if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
+    } else {
+        & $GhCmd release create $Tag $SetupExe $PortableZip --repo $RepoSlug --target main --title "FXdisk $Tag" --notes-file $NotesFile
+        if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+    }
+    Write-Host "Published $Tag to https://github.com/$RepoSlug/releases/tag/$Tag" -ForegroundColor Green
 }
