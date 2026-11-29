@@ -300,7 +300,17 @@ pub struct FXtreeApp {
 fn load_logo_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHandle> {
     let img = image::load_from_memory(bytes).ok()?.into_rgba8();
     let (w, h) = img.dimensions();
-    let color_img = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &img.into_raw());
+    // Pre-filter to 3x HiDPI target height (90px) using Lanczos3 so downscaling to 26-30px is razor-sharp
+    let target_h = 90u32;
+    let resized = if h > target_h {
+        let target_w = ((w as f64) * (target_h as f64) / (h as f64)).round().max(1.0) as u32;
+        image::imageops::resize(&img, target_w, target_h, image::imageops::FilterType::Lanczos3)
+    } else {
+        img
+    };
+    let (rw, rh) = resized.dimensions();
+    let color_img =
+        ColorImage::from_rgba_unmultiplied([rw as usize, rh as usize], &resized.into_raw());
     Some(ctx.load_texture(name, color_img, TextureOptions::LINEAR))
 }
 
@@ -669,6 +679,14 @@ impl FXtreeApp {
         }
     }
 
+    fn open_help_file(&mut self) {
+        if let Some(help_path) = find_help_file() {
+            open_with_default_app(&help_path.to_string_lossy());
+        } else {
+            self.set_toast("Help file not found (docs/help.html)".to_string());
+        }
+    }
+
     fn set_toast(&mut self, msg: String) {
         self.toast = Some((msg, Instant::now()));
     }
@@ -778,40 +796,44 @@ impl FXtreeApp {
             )
             .show(ctx, |ui| {
                 ui.vertical(|ui| {
-                    // Brand Logo Header
+                    // Brand Logo Header (top of rail, bottom-aligned 1.1.0 baseline)
                     egui::Frame::none()
-                        .inner_margin(Margin::symmetric(14.0, 13.0))
+                        .inner_margin(Margin::symmetric(14.0, 12.0))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                                let logo_opt = match t.mode {
-                                    ThemeMode::Dark => &self.logo_dark,
-                                    ThemeMode::Light => &self.logo_light,
-                                };
-                                if let Some(tex) = logo_opt {
-                                    let sz = tex.size_vec2();
-                                    let target_h = 22.0;
-                                    let target_w = target_h * (sz.x / sz.y.max(1.0));
-                                    ui.image((tex.id(), Vec2::new(target_w, target_h)));
-                                } else {
-                                    let (mark_rect, _) = ui.allocate_exact_size(
-                                        Vec2::new(26.0, 22.0),
-                                        Sense::hover(),
-                                    );
-                                    t.paint_fx_mark(ui.painter(), mark_rect);
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(ui.available_width(), 28.0),
+                                egui::Layout::left_to_right(Align::Max),
+                                |ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+                                    let logo_opt = match t.mode {
+                                        ThemeMode::Dark => &self.logo_dark,
+                                        ThemeMode::Light => &self.logo_light,
+                                    };
+                                    if let Some(tex) = logo_opt {
+                                        let sz = tex.size_vec2();
+                                        let target_h = 26.0;
+                                        let target_w = target_h * (sz.x / sz.y.max(1.0));
+                                        ui.image((tex.id(), Vec2::new(target_w, target_h)));
+                                    } else {
+                                        let (mark_rect, _) = ui.allocate_exact_size(
+                                            Vec2::new(26.0, 22.0),
+                                            Sense::hover(),
+                                        );
+                                        t.paint_fx_mark(ui.painter(), mark_rect);
+                                        ui.label(
+                                            RichText::new("FXdisk")
+                                                .size(16.0)
+                                                .strong()
+                                                .color(t.text_primary),
+                                        );
+                                    }
                                     ui.label(
-                                        RichText::new("FXdisk")
-                                            .size(16.0)
-                                            .strong()
-                                            .color(t.text_primary),
+                                        RichText::new("1.1.0")
+                                            .font(FontId::new(11.0, FontFamily::Monospace))
+                                            .color(t.text_secondary),
                                     );
-                                }
-                                ui.label(
-                                    RichText::new("1.1.0")
-                                        .size(11.0)
-                                        .color(t.text_secondary),
-                                );
-                            });
+                                },
+                            );
                         });
 
                     // Hairline divider
@@ -881,6 +903,12 @@ impl FXtreeApp {
                                             .clicked()
                                         {
                                             self.show_about = true;
+                                        }
+                                        if fx_vector_icon_button(ui, VectorIcon::Help, 30.0, &t)
+                                            .on_hover_text("User Guide (Help)")
+                                            .clicked()
+                                        {
+                                            self.open_help_file();
                                         }
                                         let (theme_icon, theme_tip) = match t.mode {
                                             ThemeMode::Dark => (VectorIcon::Sun, "Switch to Light Mode"),
@@ -1220,70 +1248,82 @@ impl FXtreeApp {
             .frame(
                 egui::Frame::none()
                     .fill(t.canvas_bg)
-                    .inner_margin(Margin {
-                        left: 10.0,
-                        right: 10.0,
-                        top: 10.0,
-                        bottom: 12.0,
-                    }),
+                    .inner_margin(Margin::same(8.0)),
             )
             .show(ctx, |ui| {
                 let avail = ui.available_size();
-                let splitter_h = 8.0_f32;
-                let usable_h = (avail.y - splitter_h - 4.0).max(240.0);
+                let splitter_h = 6.0_f32;
+                let usable_h = (avail.y - splitter_h - 2.0).max(240.0);
                 let bot_h =
                     (usable_h * self.treemap_height_frac).clamp(130.0, usable_h - 140.0);
                 let top_h = (usable_h - bot_h).max(140.0);
 
-                // Top Split: Virtualized Tree Table + Vertical Splitter + Resizable FILE TYPES Panel
-                ui.allocate_ui_with_layout(
-                    Vec2::new(avail.x, top_h),
-                    egui::Layout::left_to_right(Align::Min),
-                    |ui| {
-                        let splitter_w = if self.show_types_panel { 8.0 } else { 0.0 };
-                        let types_w = if self.show_types_panel {
-                            self.types_panel_width
-                                .clamp(190.0, (avail.x * 0.45).max(210.0))
-                        } else {
-                            38.0
-                        };
-                        let tree_w = (avail.x - types_w - splitter_w - 2.0).max(320.0);
+                // Top Split using explicit exact-rect allocation (tree_rect | splitter_rect | file_types_rect)
+                let upper_avail = ui.available_rect_before_wrap();
+                let upper_rect = Rect::from_min_size(upper_avail.min, Vec2::new(avail.x, top_h));
+                let types_w = if self.show_types_panel {
+                    self.types_panel_width
+                        .clamp(210.0, (avail.x * 0.45).max(230.0))
+                } else {
+                    38.0
+                };
+                let splitter_w = if self.show_types_panel { 6.0 } else { 4.0 };
+                let splitter_x = (upper_rect.right() - types_w - splitter_w)
+                    .max(upper_rect.left() + 200.0);
 
-                        self.render_tree_card(ui, tree_w, top_h);
-
-                        if self.show_types_panel {
-                            let (vsplit_rect, vsplit_resp) = ui.allocate_exact_size(
-                                Vec2::new(splitter_w, top_h),
-                                Sense::drag(),
-                            );
-                            if vsplit_resp.hovered() || vsplit_resp.dragged() {
-                                ctx.set_cursor_icon(CursorIcon::ResizeHorizontal);
-                            }
-                            if vsplit_resp.dragged() {
-                                let delta_x = vsplit_resp.drag_delta().x;
-                                self.types_panel_width = (self.types_panel_width - delta_x)
-                                    .clamp(190.0, (avail.x * 0.48).max(210.0));
-                            }
-                            if vsplit_resp.drag_stopped() {
-                                self.save_config();
-                            }
-                            let grip_c = if vsplit_resp.hovered() || vsplit_resp.dragged() {
-                                t.crimson
-                            } else {
-                                t.border
-                            };
-                            let vc = vsplit_rect.center();
-                            ui.painter().line_segment(
-                                [Pos2::new(vc.x, vc.y - 18.0), Pos2::new(vc.x, vc.y + 18.0)],
-                                Stroke::new(2.0_f32, grip_c),
-                            );
-                        } else {
-                            ui.add_space(4.0);
-                        }
-
-                        self.render_file_types_card(ui, types_w, top_h);
-                    },
+                let tree_rect = Rect::from_min_max(
+                    upper_rect.min,
+                    Pos2::new(splitter_x, upper_rect.max.y),
                 );
+                let splitter_rect = Rect::from_min_max(
+                    Pos2::new(splitter_x, upper_rect.min.y),
+                    Pos2::new(splitter_x + splitter_w, upper_rect.max.y),
+                );
+                let file_types_rect = Rect::from_min_max(
+                    Pos2::new(splitter_x + splitter_w, upper_rect.min.y),
+                    upper_rect.max,
+                );
+
+                ui.advance_cursor_after_rect(upper_rect);
+
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(tree_rect), |ui| {
+                    ui.set_clip_rect(tree_rect);
+                    self.render_tree_card(ui);
+                });
+
+                if self.show_types_panel {
+                    let vsplit_resp = ui.interact(
+                        splitter_rect,
+                        ui.id().with("fx_upper_vsplit"),
+                        Sense::drag(),
+                    );
+                    if vsplit_resp.hovered() || vsplit_resp.dragged() {
+                        ctx.set_cursor_icon(CursorIcon::ResizeHorizontal);
+                    }
+                    if vsplit_resp.dragged() {
+                        let delta_x = vsplit_resp.drag_delta().x;
+                        self.types_panel_width = (self.types_panel_width - delta_x)
+                            .clamp(210.0, (avail.x * 0.48).max(230.0));
+                    }
+                    if vsplit_resp.drag_stopped() {
+                        self.save_config();
+                    }
+                    let grip_c = if vsplit_resp.hovered() || vsplit_resp.dragged() {
+                        t.crimson
+                    } else {
+                        t.border
+                    };
+                    let vc = splitter_rect.center();
+                    ui.painter().line_segment(
+                        [Pos2::new(vc.x, vc.y - 18.0), Pos2::new(vc.x, vc.y + 18.0)],
+                        Stroke::new(2.0_f32, grip_c),
+                    );
+                }
+
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(file_types_rect), |ui| {
+                    ui.set_clip_rect(file_types_rect);
+                    self.render_file_types_card(ui);
+                });
 
                 // Draggable horizontal splitter between Upper Workspace and Bottom Treemap
                 let (hsplit_rect, hsplit_resp) =
@@ -1315,29 +1355,29 @@ impl FXtreeApp {
             });
     }
 
-    fn render_tree_card(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
+    fn render_tree_card(&mut self, ui: &mut egui::Ui) {
         let t = self.theme;
-        ui.allocate_ui_with_layout(
-            Vec2::new(width, height),
-            egui::Layout::top_down(Align::Min),
-            |ui| {
-                t.card_frame()
-                    .inner_margin(Margin::same(10.0))
-                    .show(ui, |ui| {
-                        let inner_w = (width - 22.0).max(200.0);
-                        let inner_h = (height - 22.0).max(100.0);
-                        ui.set_min_size(Vec2::new(inner_w, inner_h));
-                        ui.set_max_size(Vec2::new(inner_w, inner_h));
-                        if self.arena.is_none() {
-                            ui.centered_and_justified(|ui| {
-                                ui.label(
-                                    RichText::new("Select a drive from the left rail or click RESCAN")
-                                        .size(13.0)
-                                        .color(t.text_muted),
-                                );
-                            });
-                            return;
-                        }
+        let cell_h = ui.available_height();
+        let cell_w = ui.available_width();
+        egui::Frame::group(ui.style())
+            .fill(t.card_bg)
+            .stroke(Stroke::new(1.0_f32, t.border))
+            .rounding(Rounding::same(t.spacing.card_rounding))
+            .outer_margin(Margin::ZERO)
+            .inner_margin(Margin::same(10.0))
+            .show(ui, |ui| {
+                ui.set_min_size(Vec2::new((cell_w - 22.0).max(200.0), (cell_h - 22.0).max(100.0)));
+                ui.set_max_size(Vec2::new((cell_w - 22.0).max(200.0), (cell_h - 22.0).max(100.0)));
+                if self.arena.is_none() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(
+                            RichText::new("Select a drive from the left rail or click RESCAN")
+                                .size(13.0)
+                                .color(t.text_muted),
+                        );
+                    });
+                    return;
+                }
 
                         let mut toggle_expand: Option<u32> = None;
                         let mut select_id: Option<u32> = None;
@@ -1609,30 +1649,30 @@ impl FXtreeApp {
                         if let Some(msg) = ctx_toast {
                             self.set_toast(msg);
                         }
-                    });
-            },
-        );
+            });
     }
 
-    fn render_file_types_card(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
+    fn render_file_types_card(&mut self, ui: &mut egui::Ui) {
         let t = self.theme;
-        ui.allocate_ui_with_layout(
-            Vec2::new(width, height),
-            egui::Layout::top_down(Align::Min),
-            |ui| {
-                t.card_frame()
-                    .inner_margin(Margin::same(12.0))
-                    .show(ui, |ui| {
-                        ui.set_min_size(Vec2::new(width - 26.0, height - 26.0));
-                        ui.set_max_size(Vec2::new(width - 26.0, height - 26.0));
-                        if !self.show_types_panel {
-                            ui.vertical_centered(|ui| {
-                                if ui.button("<").clicked() {
-                                    self.show_types_panel = true;
-                                }
-                            });
-                            return;
+        let cell_h = ui.available_height();
+        let cell_w = ui.available_width();
+        egui::Frame::group(ui.style())
+            .fill(t.card_bg)
+            .stroke(Stroke::new(1.0_f32, t.border))
+            .rounding(Rounding::same(t.spacing.card_rounding))
+            .outer_margin(Margin::ZERO)
+            .inner_margin(Margin::same(10.0))
+            .show(ui, |ui| {
+                ui.set_min_size(Vec2::new((cell_w - 22.0).max(24.0), (cell_h - 22.0).max(100.0)));
+                ui.set_max_size(Vec2::new((cell_w - 22.0).max(24.0), (cell_h - 22.0).max(100.0)));
+                if !self.show_types_panel {
+                    ui.vertical_centered(|ui| {
+                        if ui.button("<").clicked() {
+                            self.show_types_panel = true;
                         }
+                    });
+                    return;
+                }
 
                         ui.horizontal(|ui| {
                             ui.label(
@@ -1686,8 +1726,9 @@ impl FXtreeApp {
 
                         let mut clicked_ext: Option<String> = None;
                         egui::ScrollArea::vertical()
-                            .id_salt("fx_file_types_scroll")
+                            .id_salt("file_types_scroll")
                             .auto_shrink([false, false])
+                            .max_height(ui.available_height())
                             .show(ui, |ui| {
                                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 5.0);
                                 let row_w = ui.available_width();
@@ -1805,9 +1846,7 @@ impl FXtreeApp {
                                 self.selected_ext_highlight = Some(ext);
                             }
                         }
-                    });
-            },
-        );
+            });
     }
 
     fn render_treemap_card(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
@@ -2435,6 +2474,16 @@ fn render_item_context_menu(
 
 #[cfg(target_os = "windows")]
 fn open_windows_properties(path: &str) {
+    shell_execute_verb(path, "properties");
+}
+
+#[cfg(target_os = "windows")]
+fn open_with_default_app(path: &str) {
+    shell_execute_verb(path, "open");
+}
+
+#[cfg(target_os = "windows")]
+fn shell_execute_verb(path: &str, verb_str: &str) {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use std::ptr::null_mut;
@@ -2467,7 +2516,7 @@ fn open_windows_properties(path: &str) {
     const SEE_MASK_INVOKEIDLIST: u32 = 0x0000_000C;
     const SW_SHOW: i32 = 5;
 
-    let verb: Vec<u16> = OsStr::new("properties")
+    let verb: Vec<u16> = OsStr::new(verb_str)
         .encode_wide()
         .chain(Some(0))
         .collect();
@@ -2498,6 +2547,36 @@ fn open_windows_properties(path: &str) {
 
 #[cfg(not(target_os = "windows"))]
 fn open_windows_properties(_path: &str) {}
+
+#[cfg(not(target_os = "windows"))]
+fn open_with_default_app(_path: &str) {}
+
+fn find_help_file() -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidates = [
+                dir.join("docs").join("help.html"),
+                dir.join("help.html"),
+            ];
+            for c in candidates {
+                if c.is_file() {
+                    return Some(c);
+                }
+            }
+            if let Some(root) = dir.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
+                let dev_help = root.join("docs").join("help.html");
+                if dev_help.is_file() {
+                    return Some(dev_help);
+                }
+            }
+        }
+    }
+    let cwd_help = PathBuf::from("docs").join("help.html");
+    if cwd_help.is_file() {
+        return Some(cwd_help);
+    }
+    None
+}
 
 fn render_drive_card(
     ui: &mut egui::Ui,
@@ -2800,6 +2879,7 @@ fn fx_nav_icon_button(
 #[derive(Clone, Copy)]
 enum VectorIcon {
     Settings,
+    Help,
     Info,
     Sun,
     Moon,
@@ -2848,6 +2928,17 @@ fn fx_vector_icon_button(
                 ui.painter()
                     .line_segment([p0, p1], Stroke::new(1.8_f32, fg));
             }
+        }
+        VectorIcon::Help => {
+            ui.painter()
+                .circle_stroke(c, 6.5, Stroke::new(1.4_f32, fg));
+            ui.painter().text(
+                Pos2::new(c.x, c.y + 0.2),
+                Align2::CENTER_CENTER,
+                "?",
+                FontId::new(10.5, FontFamily::Proportional),
+                fg,
+            );
         }
         VectorIcon::Info => {
             ui.painter()
